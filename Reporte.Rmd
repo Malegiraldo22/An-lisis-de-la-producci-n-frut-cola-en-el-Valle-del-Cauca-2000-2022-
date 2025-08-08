@@ -1,0 +1,247 @@
+---
+title: "Estudio de Caso: Análisis Producción de frutales en el Valle del Cauca"
+author: "Manuel Alejandro Giraldo"
+date: "`r Sys.Date()`"
+output:
+  pdf_document:
+    latex_engine: xelatex
+    keep_tex: true
+    toc: true
+    toc_depth: 3
+    number_sections: true
+    pandoc_args:
+      - "--variable"
+      - "toc-title=Tabla de contenido"
+header-includes:
+  - \usepackage{graphicx}
+  - \usepackage{tocloft}
+  - \renewcommand{\cftdot}{.}
+  - \renewcommand{\cftdotsep}{1}
+  - \usepackage{etoolbox}
+  - |
+    \AtBeginDocument{
+      \let\oldmaketitle\maketitle
+      \renewcommand{\maketitle}{
+        \oldmaketitle
+        \thispagestyle{empty}
+        \newpage
+      }
+    }
+---
+::: {=latex}
+\newpage
+:::
+
+
+# Preguntas propuestas
+
+## Pregunta Global
+
+¿Cuáles son los patrones de producción de frutales en los municipios del Valle del Cauca y qué cultivos destacan por su volumen de producción?
+
+## Preguntas específicas
+
+1. ¿Qué municipios reportan los mayores volúmenes de producción de frutales y cómo varían entre ellos?
+2. ¿Qué frutales presentan los mayores volúmenes promedio de producción durante el período 2000–2022?
+
+# Objetivo General
+
+Analizar el comportamiento de la producción frutal en el Valle del Cauca a partir de indicadores como volumen, área cosechada y rendimiento, con el fin de identificar cultivos y zonas con mayor productividad
+
+# Objetivos específicos
+
+1. Identificar los municipios con mayor producción de frutales en términos de volumen total
+2. Determinar los frutales con mayor volumen promedio de producción en el periodo 2000–2022
+
+
+```{r}
+library(dplyr)
+library(ggplot2)
+#Carga de datos
+datos <- read.csv("BASES/Produccion_de_frutales_en_el_Valle_del_Cauca_20250409.csv")
+```
+
+```{r}
+head(datos)
+```
+
+
+# Exploración de datos
+```{r}
+colSums(is.na(datos))
+```
+
+```{r}
+summary(datos)
+```
+No se evidencian datos vacíos en las columnas. Los datos fueron importados de manera correcta, es necesario revisar la columna ciclo para entender que contiene
+
+```{r}
+unique(datos$Ciclo)
+```
+Se evidencia que muestra si el ciclo del cultivo es anual o por semestre, esto afecta a la cantidad de toneladas, por lo que es necesario solo obtener los valores anuales
+
+```{r}
+#Solo los datos anuales
+datos <- datos[datos$Ciclo == "Anual", ]
+
+unique(datos$Ciclo)
+```
+
+```{r}
+
+# Agrupar producción total por municipio
+prod_por_mpio <- aggregate(Produccion_toneladas ~ Municipio, data = datos, sum)
+#Ordenar de mayor a menor
+prod_por_mpio <- prod_por_mpio[order(prod_por_mpio$Produccion_toneladas, decreasing = TRUE), ]
+#Escalar los datos dividiéndolos por 100
+valores_escalados <- prod_por_mpio$Produccion_toneladas / 1000
+
+#Gráfico de barras
+barplot(valores_escalados,
+        names.arg = prod_por_mpio$Municipio,
+        las = 2, col = "forestgreen",
+        main = "Producción total de frutales por municipio de 2000 a 2022",
+        ylab = "Toneladas (Miles de toneladas)",
+        cex.names = 0.7,
+        cex.lab = 0.8)
+```
+
+El gráfico presenta la distribución de la producción total de frutales (en miles de toneladas) para los distintos municipios del Valle del Cauca durante un período de 22 años. A partir de los datos representados, se pueden identificar patrones regionales relevantes:
+
+* **Municipios líderes en producción**
+
+  * Sevilla, Caicedonia y Dagua se posicionan como los tres municipios con mayores volúmenes acumulados de producción, Sevilla lidera con más de 1.8 millones de toneladas, seguido por Caicedonia (alrededor de 1.5 millones) y Dagua (cercana a 1.3 millones)
+  
+  * Este resultado puede explicarse por las condiciones agroecológicas favorables de la zona andina media del Valle del Cauca que permiten una amplia variedad de cultivos frutales, especialmente cítricos como la naranja y piña, de alta productividad.
+  
+* **Distribución desigual**
+
+  * Se observa una desigualdad marcada en la producción entre municipios. Mientras algunos, como Buenaventura, La Unión, Riofrío y Trujillo, superan ampliamente las 600 mil toneladas, otros municipios como Pradera, El Dovio, Candelaria o Florida tienen producciones mucho menores, algunas incluso por debajo de las 100 mil toneladas
+  
+  * Este patrón puede reflejar tanto diferencias en extensión agrícola como en la especialización productiva. Municipios como Sevilla y Caicedonia, por ejemplo, se han consolidado como zonas frutícolas clave debido a su infraestructura, tradición agrícola y vinculación con mercados regionales (Gobernación del Valle del Cauca, 2020).
+  
+* **Posible dependencia de monocultivos**
+
+  * El hecho de que unos pocos municipios concentren la mayor parte de la producción también puede indicar una dependencia de cultivos específicos, como plátano, naranja o chontaduro, los cuales suelen dominar las estadísticas agrícolas en estas regiones (Cámara de Comercio de Cali, 2024).
+  
+  * Esto tiene implicaciones tanto en términos de vulnerabilidad frente al cambio climático como en resiliencia económica: una plaga o fenómeno climático adverso podría impactar fuertemente la economía local si no hay diversidad productiva.
+  
+* **Relevancia para la planificación agrícola**
+
+  * Este tipo de análisis es clave para orientar políticas de desarrollo rural, ya que permite identificar zonas con alto potencial productivo, pero también aquellas que podrían beneficiarse de asistencia técnica, inversión en infraestructura rural o promoción de nuevos cultivos.
+
+```{r}
+# Promedio de producción por cultivo
+prod_por_cultivo <- aggregate(Produccion_toneladas ~ Cultivo, data = datos, mean)
+
+# Ordenar
+prod_por_cultivo <- prod_por_cultivo[order(prod_por_cultivo$Produccion_toneladas, decreasing = TRUE), ]
+
+# Gráfico de barras
+barplot(prod_por_cultivo$Produccion_toneladas,
+        names.arg = prod_por_cultivo$Cultivo,
+        las = 2, col = "darkorange",
+        main = "Producción promedio por tipo de frutal",
+        ylab = "Toneladas promedio",
+        cex.names = 0.7)
+```
+
+La gráfica evidencia cuáles son los frutales con mayor volumen promedio de producción anual en el Valle del Cauca entre 2000 y 2022. Se destacan los siguientes cultivos:
+
+  * Chontaduro, piña, plátano, borojó y naranja lideran la lista, con promedios que superan las 4000 toneladas anuales.
+  
+  * El chontaduro, con más de 6000 toneladas promedio, sobresale como el cultivo más representativo del período.
+  
+  * Otros frutales como coco, cítricos, banano, aguacate hass y papaya también muestran cifras significativas, lo que sugiere su importancia en términos de mercado regional y nacional.
+  
+**Contexto productivo y agroindustrial**
+
+Esta distribución no solo refleja la productividad biológica de los cultivos, sino también su importancia económica y cultural en el departamento. Por ejemplo:
+
+  * El chontaduro, tradicionalmente cultivado en zonas como Buenaventura y la región pacífica del Valle, tiene un alto valor nutricional y es ampliamente consumido en ferias y mercados locales (López & García, 2021)
+  
+  * La piña y el plátano han sido promovidos por la Gobernación del Valle como parte de las cadenas productivas agroindustriales priorizadas por su potencial exportador (Gobernación del Valle del Cauca, 2020)
+  
+  * El borojó, aunque menos visible en mercados nacionales, ha sido impulsado como producto de interés para la industria cosmética y nutracéutica, con esfuerzos de transformación productiva apoyados por entidades como la Cámara de Comercio de Buenaventura (Cámara de Comercio de Buenaventura, 2022)
+  
+**Implicaciones para la planificación**
+
+Estos datos permiten identificar qué cultivos pueden considerarse estratégicos a nivel regional, no solo por su volumen sino por su estabilidad productiva a lo largo de los años. También sirven como base para:
+
+  * Políticas de fomento agroindustrial
+  * Decisiones de inversión en cadenas de valor
+  * Proyectos de diversificación agrícola para municipios con baja producción frutal
+  
+```{r}
+top_5_cultivos <- datos %>%
+  group_by(Cultivo) %>%
+  summarise(produccion_total = sum(Produccion_toneladas, na.rm = TRUE)) %>%
+  arrange(desc(produccion_total)) %>%
+  slice_head(n = 5) %>%
+  pull(Cultivo) 
+
+datos_grafica <- datos %>%
+  mutate(Cultivo_agrupado = ifelse(Cultivo %in% top_5_cultivos, as.character(Cultivo), "Otros")) %>%
+  group_by(año, Cultivo_agrupado) %>%
+  summarise(Produccion_anual_total = sum(Produccion_toneladas, na.rm = TRUE), .groups = 'drop')
+
+datos_grafica$Cultivo_agrupado <- factor(datos_grafica$Cultivo_agrupado, levels = c(top_5_cultivos, "Otros"))
+
+ggplot(datos_grafica, aes(x = año, y = Produccion_anual_total / 1000, fill = Cultivo_agrupado)) +
+  geom_area(alpha = 0.9, color = "white", linewidth = 0.2) + 
+  scale_fill_brewer(palette = "Set2") + 
+  labs(
+    title = "Evolución de la Producción de Frutales por Cultivo Principal",
+    subtitle = "Valle del Cauca (2000-2022)",
+    x = "Año",
+    y = "Producción (Miles de toneladas)",
+    fill = "Cultivo" 
+  ) +
+  scale_y_continuous(labels = scales::comma) + 
+  theme_minimal() +
+  theme(
+    legend.position = "top",
+    plot.title = element_text(face = "bold", size = 16),
+    plot.subtitle = element_text(size = 12)
+  )
+```
+El gráfico de línea ilustra la producción total anual de frutales en el Valle del Cauca durante el período comprendido entre los años 2000 y 2022. La serie muestra un comportamiento tendencialmente creciente, aunque con variaciones interanuales notables.
+
+**Tendencia general**
+
+  * En el año 2000, la producción total estaba alrededor de las 420 mil toneladas, mientras que en 2022 superó las 930 mil toneladas, lo cual representa un incremento de más del 120% en dos décadas.
+  
+  * Se observan dos grandes periodos de crecimiento sostenido:
+    
+    1. 2003 - 2007, con un salto importante a más de 700 mil toneladas
+    2. 2009 - 2013, culminando en un pico cercano a las 920 mil toneladas
+    
+    Este crecimiento puede estar asociado al fortalecimiento de cadenas productivas agrícolas, inversión pública en infraestructura rural, y expansión de mercados regionales para productos como plátano, piña y cítricos (Gobernación del Valle del Cauca, 2020).
+    
+**Variabilidad interanual**
+
+* A pesar del crecimiento general, hay años con caídas abruptas: 2008, 2014 y 2020 presentan disminuciones visibles en comparación con los años anteriores.
+
+* La baja en 2020 podría estar vinculada al impacto de la pandemia de COVID-19 en la cadena de suministro, transporte de productos agrícolas y disponibilidad de mano de obra en zonas rurales, situación que afectó múltiples sectores agrícolas en Colombia (FAO, 2020)
+
+También deben considerarse fenómenos climáticos como El Niño y La Niña, que suelen impactar la producción agrícola de frutas al alterar los patrones de precipitación y temperatura. Por ejemplo, el fenómeno de La Niña entre 2010 y 2011 trajo excesos de lluvias que afectaron la logística y cosechas en varias regiones del país (IDEAM, 2012)
+
+
+# Referencias
+
+* Cámara de Comercio de Buenaventura. (2022). Boletín agroindustrial del litoral pacífico. https://www.ccbun.org.co
+
+* Cámara de Comercio de Cali. (2024). Sembrando Diversidad. Tendencias y Desafíos del Sector Agrícola en el Valle del Cauca. https://www.ccc.org.co/inc/uploads/2024/10/Enfoque-Agro-VF.pdf
+
+* FAO. (2020). COVID-19 y el sector agroalimentario en América Latina y el Caribe. Organización de las Naciones Unidas para la Alimentación y la Agricultura. https://www.fao.org/family-farming/detail/es/c/1287552/
+
+* Gobernación del Valle del Cauca. (2020). Plan Integral de Desarrollo Agropecuario y Rural con Enfoque Territorial. https://www.adr.gov.co/wp-content/uploads/2021/07/Valle-del-Cauca-Tomo-1.pdf
+
+* Gobernación del Valle del Cauca. (2020). Estadísticas de producción agrícola departamental, Secretaría de Agricultura y Desarrollo Rural.
+
+* IDEAM. (2012). Informe técnico: Impacto del fenómeno La Niña 2010–2011 en Colombia. Instituto de Hidrología, Meteorología y Estudios Ambientales. https://ideam.gov.co/file-download/download/public/6609
+
+* López Diago, D., & García Castro, N. J. (2021). Frutos silvestres comestibles de Colombia: diversidad y perspectivas de uso. Biota Colombiana, 22(2), 16-55. https://doi.org/10.21068/c2021.v22n02a02
+
+* Ministerio de Agricultura y Desarrollo Rural. (2023). Boletín estadístico agropecuario nacional. https://www.agronet.gov.co/Lists/Boletin/Attachments/29609/Boletin-estadistico-sectorial-2023_FINAL.pdf
